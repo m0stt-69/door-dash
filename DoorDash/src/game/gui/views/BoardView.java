@@ -1,6 +1,5 @@
 package game.gui.views;
 
-import game.engine.Game;
 import game.engine.Role;
 import game.engine.cells.*;
 import game.engine.monsters.Monster;
@@ -9,6 +8,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
@@ -16,175 +16,238 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
-import java.io.InputStream;
+import java.util.ArrayList;
 
 public class BoardView {
     private Scene scene;
     private GridPane boardGrid;
-    private Label turnLabel;
-    private Button rollButton;
-    private Button powerupButton;
-    private Label playerStatsLabel;
-    private Label opponentStatsLabel;
-    private Label playerLog;
-    private Label opponentLog;
-    private ImageView playerPortrait;
-    private ImageView opponentPortrait;
-    private Label pTitle;
-    private Label oTitle;
+    private Label turnLabel, pStats, oStats;
+    private Button rollBtn, powerBtn, debugWinBtn, debugLoseBtn;
+    private TextArea logBox;
+    private Color pColor, oColor;
+    private Image p1Img, p2Img;
+    private String pName, oName;
 
-    public BoardView(Game game) {
-        BorderPane layout = new BorderPane();
-        layout.setPadding(new Insets(10));
+    public BoardView(String playerChar, String opponentChar, Color pC, Color oC) {
+        this.pColor = pC;
+        this.oColor = oC;
+        this.pName = playerChar.toUpperCase();
+        this.oName = opponentChar.toUpperCase();
+        this.p1Img = new Image("file:src/resources/" + playerChar.toLowerCase() + ".png");
+        this.p2Img = new Image("file:src/resources/" + opponentChar.toLowerCase() + ".png");
+        
+        BorderPane root = new BorderPane();
+        root.setPadding(new Insets(15));
+        root.setStyle("-fx-background-color: linear-gradient(to bottom right, #0f2027, #203a43, #2c5364);");
+        
         boardGrid = new GridPane();
         boardGrid.setAlignment(Pos.CENTER);
-        boardGrid.setHgap(5); boardGrid.setVgap(5);
+        boardGrid.setHgap(4); 
+        boardGrid.setVgap(4);
+        root.setCenter(boardGrid);
 
-        VBox right = new VBox(20);
-        right.setPadding(new Insets(20));
-        right.setPrefWidth(350);
-        right.setStyle("-fx-background-color: #f8f9fa; -fx-border-color: #cccccc; -fx-border-width: 2px;");
+        VBox side = new VBox(15);
+        side.setPadding(new Insets(20));
+        side.setPrefWidth(320);
+        side.setStyle("-fx-background-color: rgba(0, 0, 0, 0.4); -fx-background-radius: 15; -fx-border-color: rgba(255,255,255,0.1); -fx-border-radius: 15; -fx-border-width: 2px;");
 
-        turnLabel = new Label();
-        turnLabel.setFont(Font.font("Arial", FontWeight.BOLD, 24));
+        turnLabel = new Label("Turn: ");
+        turnLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #00E676;");
+
+        // --- ACTION BUTTONS & INDICATOR ---
+        VBox actionBox = new VBox(5);
+        actionBox.setAlignment(Pos.CENTER);
         
-        rollButton = new Button("Roll Dice");
-        powerupButton = new Button("Use Powerup");
-        HBox btns = new HBox(15, rollButton, powerupButton);
-        btns.setAlignment(Pos.CENTER);
+        HBox btnsRow1 = new HBox(10);
+        btnsRow1.setAlignment(Pos.CENTER);
+        rollBtn = new Button("Roll Dice");
+        powerBtn = new Button("Powerup");
+        
+        String btnStyleNormal = "-fx-background-color: #00B0FF; -fx-text-fill: white; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10; -fx-cursor: hand;";
+        String btnStyleHover = "-fx-background-color: #40C4FF; -fx-text-fill: white; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,176,255,0.6), 5, 0, 0, 0);";
+        
+        rollBtn.setStyle(btnStyleNormal);
+        powerBtn.setStyle(btnStyleNormal);
+        rollBtn.setOnMouseEntered(e -> rollBtn.setStyle(btnStyleHover));
+        rollBtn.setOnMouseExited(e -> rollBtn.setStyle(btnStyleNormal));
+        powerBtn.setOnMouseEntered(e -> powerBtn.setStyle(btnStyleHover));
+        powerBtn.setOnMouseExited(e -> powerBtn.setStyle(btnStyleNormal));
+        
+        btnsRow1.getChildren().addAll(powerBtn, rollBtn);
+        
+        Label powerupCostLabel = new Label("⚡ Powerup Cost: 500 Energy");
+        powerupCostLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #FFD700;");
+        
+        actionBox.getChildren().addAll(btnsRow1, powerupCostLabel);
+        
+        // --- BUTTONS ROW 2 (DEBUG) ---
+        HBox btnsRow2 = new HBox(10);
+        btnsRow2.setAlignment(Pos.CENTER);
+        debugWinBtn = new Button("Win (Test)");
+        debugWinBtn.setStyle("-fx-background-color: #00E676; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 10;");
+        
+        debugLoseBtn = new Button("Lose (Test)");
+        debugLoseBtn.setStyle("-fx-background-color: #FF5252; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 10;");
+        btnsRow2.getChildren().addAll(debugWinBtn, debugLoseBtn);
 
-        playerLog = new Label("Waiting...");
-        playerLog.setFont(Font.font("Arial", FontWeight.BOLD, 13));
-        playerLog.setWrapText(true);
-        playerLog.setTextFill(Color.DARKSLATEGRAY);
+        // --- STATS ---
+        Label pHeader = new Label("--- " + pName + " ---");
+        pHeader.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        pHeader.setTextFill(pColor);
+        pStats = new Label();
+        pStats.setTextFill(Color.WHITE);
+        pStats.setStyle("-fx-font-size: 13px; -fx-line-spacing: 2px;");
+        pStats.setWrapText(true); 
 
-        opponentLog = new Label("Waiting...");
-        opponentLog.setFont(Font.font("Arial", FontWeight.BOLD, 13));
-        opponentLog.setWrapText(true);
-        opponentLog.setTextFill(Color.DARKSLATEGRAY);
+        Label oHeader = new Label("--- " + oName + " ---");
+        oHeader.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        oHeader.setTextFill(oColor);
+        oStats = new Label();
+        oStats.setTextFill(Color.WHITE);
+        oStats.setStyle("-fx-font-size: 13px; -fx-line-spacing: 2px;");
+        oStats.setWrapText(true); 
 
-        playerPortrait = new ImageView(); playerPortrait.setFitHeight(100); playerPortrait.setPreserveRatio(true);
-        opponentPortrait = new ImageView(); opponentPortrait.setFitHeight(100); opponentPortrait.setPreserveRatio(true);
+        // --- LOG ---
+        Label logHeader = new Label("--- CONSOLE LOG ---");
+        logHeader.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #A0A0A0;");
+        
+        logBox = new TextArea();
+        logBox.setEditable(false);
+        logBox.setWrapText(true);
+        logBox.setPrefHeight(250);
+        logBox.setStyle("-fx-control-inner-background: #121212; -fx-text-fill: #00E676; -fx-font-family: 'Consolas'; -fx-font-weight: bold; -fx-background-radius: 5;");
 
-        pTitle = new Label(); pTitle.setFont(Font.font("Arial", FontWeight.BOLD, 18));
-        oTitle = new Label(); oTitle.setFont(Font.font("Arial", FontWeight.BOLD, 18));
-        playerStatsLabel = new Label(); playerStatsLabel.setWrapText(true);
-        opponentStatsLabel = new Label(); opponentStatsLabel.setWrapText(true);
-
-        VBox pBox = new VBox(8, pTitle, new HBox(10, playerPortrait, playerStatsLabel), new Label("LAST ACTION:"), playerLog);
-        pBox.setPadding(new Insets(10));
-        pBox.setStyle("-fx-background-color: #ffffff; -fx-border-color: #eeeeee; -fx-background-radius: 5;");
-
-        VBox oBox = new VBox(8, oTitle, new HBox(10, opponentPortrait, opponentStatsLabel), new Label("LAST ACTION:"), opponentLog);
-        oBox.setPadding(new Insets(10));
-        oBox.setStyle("-fx-background-color: #ffffff; -fx-border-color: #eeeeee; -fx-background-radius: 5;");
-
-        right.getChildren().addAll(turnLabel, btns, pBox, oBox);
-
-        layout.setCenter(boardGrid);
-        layout.setRight(right);
-        updateBoardAndStats(game);
-        this.scene = new Scene(layout, 1300, 900);
+        side.getChildren().addAll(turnLabel, actionBox, btnsRow2, pHeader, pStats, oHeader, oStats, logHeader, logBox);
+        root.setRight(side);
+        scene = new Scene(root, 1200, 780);
     }
 
-    public void updateBoardAndStats(Game game) {
+    public void updateBoard(Cell[][] cells, Monster p, Monster o, Monster cur) {
         boardGrid.getChildren().clear();
-        Cell[][] cells = game.getBoard().getBoardCells();
-        for (int i = 0; i < 100; i++) {
-            int r = i / 10, c = i % 10;
-            if (r % 2 == 1) c = 9 - c;
-            boardGrid.add(createCell(i, cells[r][c], game), c, 9 - r);
-        }
+        turnLabel.setText("Active: " + cur.getName().split(" ")[0]);
         
-        turnLabel.setText("Current Turn: " + game.getCurrent().getName());
-        turnLabel.setTextFill(getThemeColor(game.getCurrent().getName()));
-        
-        pTitle.setText(game.getPlayer().getName() + " (YOU)");
-        pTitle.setTextFill(getThemeColor(game.getPlayer().getName()));
-        oTitle.setText(game.getOpponent().getName() + " (Opponent)");
-        oTitle.setTextFill(getThemeColor(game.getOpponent().getName()));
-
-        playerStatsLabel.setText(formatStats(game.getPlayer()));
-        opponentStatsLabel.setText(formatStats(game.getOpponent()));
-        
-        playerPortrait.setImage(getMonsterImage(game.getPlayer().getName()));
-        opponentPortrait.setImage(getMonsterImage(game.getOpponent().getName()));
-    }
-
-    private String formatStats(Monster m) {
-        String roleStatus = m.isConfused() ? "CONFUSED" : m.getRole().toString();
-        String effects = (m.isShielded() ? "\n[SHIELDED]" : "") + (m.isFrozen() ? "\n[FROZEN]" : "");
-        return "Type: " + m.getClass().getSimpleName() + "\n" +
-               "Role: " + m.getRole() + "\n" +
-               "Status: " + roleStatus + "\n" +
-               "Energy: " + m.getEnergy() + "\n" +
-               "Position: " + m.getPosition() + effects;
-    }
-
-    private StackPane createCell(int idx, Cell cell, Game game) {
-        StackPane p = new StackPane();
-        Rectangle bg = new Rectangle(75, 75);
-        bg.setStroke(Color.BLACK);
-        
-        String info = String.valueOf(idx);
-
-        if (cell instanceof DoorCell) {
-            DoorCell d = (DoorCell) cell;
-            if (d.isActivated()) {
-                bg.setFill(Color.DARKGRAY);
-                info += "\n[USED]";
-            } else {
-                bg.setFill(d.getRole() == Role.SCARER ? Color.web("#d9534f") : Color.web("#5cb85c"));
-                info += "\n" + d.getEnergy() + " E";
+        for (int i = 0; i < 10; i++) {
+            for (int j = 0; j < 10; j++) {
+                int idx = (9 - i) * 10;
+                idx += ((9 - i) % 2 == 0) ? j : (9 - j);
+                
+                int bRow = idx / 10;
+                int bCol = (bRow % 2 == 0) ? (idx % 10) : (9 - (idx % 10));
+                
+                Cell cell;
+                try {
+                    cell = cells[bRow][bCol];
+                } catch (Exception e) {
+                    cell = cells[idx / 10][idx % 10]; 
+                }
+                
+                boardGrid.add(createCell(cell, idx, p, o), j, i);
             }
-        } else if (cell instanceof MonsterCell) {
-            bg.setFill(Color.web("#5bc0de"));
-            info += "\nMONSTER";
-        } else if (cell instanceof CardCell) {
-            bg.setFill(Color.web("#f0ad4e"));
-            info += "\nCARD";
-        } else {
-            bg.setFill(Color.web("#e0e0e0"));
+        }
+        pStats.setText(format(p));
+        oStats.setText(format(o));
+    }
+
+    private StackPane createCell(Cell c, int idx, Monster p1, Monster p2) {
+        StackPane pane = new StackPane();
+        Rectangle r = new Rectangle(68, 68); 
+        r.setArcWidth(15);
+        r.setArcHeight(15);
+        r.setStroke(Color.web("#3a3a4a"));
+        r.setStrokeWidth(2);
+        
+        r.setFill(Color.web("#2A2A35"));
+
+        VBox v = new VBox(2); 
+        v.setAlignment(Pos.CENTER);
+        
+        Label idL = new Label(String.valueOf(idx));
+        idL.setStyle("-fx-font-family: 'Arial'; -fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: rgba(255,255,255,0.5);");
+        
+        Label typeL = new Label("CELL");
+        typeL.setStyle("-fx-font-family: 'Arial'; -fx-font-weight: bold; -fx-font-size: 9px; -fx-text-fill: white;");
+
+        if (c instanceof DoorCell) {
+            DoorCell dc = (DoorCell) c;
+            r.setFill(dc.getRole() == Role.SCARER ? Color.web("#b71c1c") : Color.web("#0277bd")); 
+            typeL.setText("DOOR (" + dc.getEnergy() + ")");
+            if (dc.isActivated()) {
+                pane.setOpacity(0.3);
+                r.setStroke(Color.BLACK);
+            }
+        } else if (c instanceof MonsterCell) {
+            r.setFill(Color.web("#6a1b9a"));
+            typeL.setText(((MonsterCell) c).getCellMonster().getName().substring(0, Math.min(6, ((MonsterCell) c).getCellMonster().getName().length())));
+        } else if (c instanceof CardCell) { 
+            r.setFill(Color.web("#f57f17")); 
+            typeL.setText("CARD"); 
+        } else if (c instanceof ConveyorBelt) { 
+            r.setFill(Color.web("#2e7d32")); 
+            typeL.setText("BELT"); 
+        } else if (c instanceof ContaminationSock) { 
+            r.setFill(Color.web("#e65100")); 
+            typeL.setText("SOCK"); 
         }
 
-        Label l = new Label(info);
-        l.setFont(Font.font("Arial", FontWeight.BOLD, 10));
-        p.getChildren().addAll(bg, l);
+        v.getChildren().addAll(idL, typeL);
+        pane.getChildren().addAll(r, v);
 
-        HBox icons = new HBox(2); icons.setAlignment(Pos.BOTTOM_CENTER);
-        if (game.getPlayer().getPosition() == idx) icons.getChildren().add(createIcon(game.getPlayer().getName()));
-        if (game.getOpponent().getPosition() == idx) icons.getChildren().add(createIcon(game.getOpponent().getName()));
-        p.getChildren().add(icons);
-        return p;
-    }
-
-    private ImageView createIcon(String name) {
-        ImageView iv = new ImageView(getMonsterImage(name));
-        iv.setFitWidth(40); iv.setFitHeight(40);
-        return iv;
-    }
-
-    private Image getMonsterImage(String name) {
-        String base = "/resources/" + name.toLowerCase();
-        String[] ext = {".png", ".jpg", ".jpeg"};
-        for (String s : ext) {
-            InputStream is = getClass().getResourceAsStream(base + s);
-            if (is != null) return new Image(is);
+        HBox icons = new HBox(2);
+        icons.setAlignment(Pos.BOTTOM_CENTER);
+        icons.setPadding(new Insets(0, 0, 3, 0));
+        
+        if (p1.getPosition() == idx) {
+            ImageView iv = new ImageView(p1Img); 
+            iv.setFitWidth(24); iv.setFitHeight(24);
+            icons.getChildren().add(iv);
         }
-        return null;
+        if (p2.getPosition() == idx) {
+            ImageView iv = new ImageView(p2Img); 
+            iv.setFitWidth(24); iv.setFitHeight(24);
+            icons.getChildren().add(iv);
+        }
+        
+        pane.getChildren().add(icons);
+        return pane;
     }
 
-    private Color getThemeColor(String n) {
-        String s = n.toLowerCase();
-        if (s.contains("sull")) return Color.DODGERBLUE;
-        if (s.contains("mike")) return Color.LIMEGREEN;
-        if (s.contains("roz")) return Color.DARKGREEN;
-        return Color.BLACK;
+    // --- REFINED FORMAT METHOD ---
+    private String format(Monster m) {
+        ArrayList<String> activeEffects = new ArrayList<>();
+        
+        // Compile every active effect into a single dynamic list
+        if (m.isShielded()) activeEffects.add("Shielded");
+        if (m.isFrozen()) activeEffects.add("Frozen");
+        if (m.getRole() != m.getOriginalRole()) activeEffects.add("Confused");
+        
+        try {
+            java.lang.reflect.Method focus = m.getClass().getMethod("isFocusMode");
+            if (focus != null && (Boolean) focus.invoke(m)) activeEffects.add("Focus Mode");
+        } catch(Exception e) {}
+        
+        try {
+            java.lang.reflect.Method rush = m.getClass().getMethod("isMomentumRush");
+            if (rush != null && (Boolean) rush.invoke(m)) activeEffects.add("Momentum Rush");
+        } catch(Exception e) {}
+
+        String effectStr = activeEffects.isEmpty() ? "None" : String.join(", ", activeEffects);
+
+        // Clean layout matching exactly what you highlighted!
+        return "Type: " + m.getClass().getSimpleName() + "\n" +
+               "Orig Role: " + m.getOriginalRole() + "\n" +
+               "Curr Role: " + m.getRole() + "\n" +
+               "Energy: " + m.getEnergy() + "\n" +
+               "Position: " + m.getPosition() + "\n" +
+               "Effects: " + effectStr;
+    }
+
+    public void logAction(String m) {
+        logBox.appendText(m + "\n");
     }
 
     public Scene getScene() { return scene; }
-    public Button getRollButton() { return rollButton; }
-    public Button getPowerupButton() { return powerupButton; }
-    public void setPlayerLog(String m) { playerLog.setText(m); }
-    public void setOpponentLog(String m) { opponentLog.setText(m); }
+    public Button getRollButton() { return rollBtn; }
+    public Button getPowerupButton() { return powerBtn; }
+    public Button getDebugWinButton() { return debugWinBtn; }
+    public Button getDebugLoseButton() { return debugLoseBtn; }
 }
